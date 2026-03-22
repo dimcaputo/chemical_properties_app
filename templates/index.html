@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Flask Molecule Sketcher</title>
+    <link rel="stylesheet" type="text/css" href="https://unpkg.com/kekule/dist/themes/default/kekule.css" />
+    <script src="https://unpkg.com/kekule/dist/kekule.js?modules=chemWidget,algorithm"></script>
+    
+    <style>
+        #composer { width: 700px; height: 500px; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+
+    <h2>Molecule Designer</h2>
+    <div id="composer" data-widget="Kekule.Editor.Composer"></div>
+
+    <br>
+    <button onclick="sendToFlask()">Extract SMILES & Send to Flask</button>
+    <p id="status"></p>
+
+    <script>
+        // Initialize the editor
+        let composer;
+        Kekule.X.domReady(() => {
+            composer = Kekule.Widget.getWidgetById('composer');
+        });
+
+        async function sendToFlask() {
+            // 1. Get the molecule object from the editor
+            const mol = composer.getChemObj();
+            
+            // 2. Export it as a SMILES string
+            // We use 'smi' format for RDKit compatibility
+            const smiles = Kekule.IO.saveFormatData(mol, 'smi');
+
+            if (!smiles) {
+                alert("Please draw a molecule first!");
+                return;
+            }
+
+            // 3. POST it to your Flask route
+            const response = await fetch('/process_molecule', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ smiles: smiles })
+            });
+
+            const data = await response.json();
+            document.getElementById('status').innerText = "Flask says: " + data.received;
+        }
+    </script>
+</body>
+</html>

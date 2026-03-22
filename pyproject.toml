@@ -1,0 +1,19 @@
+[project]
+name = "chemical-properties-app"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "chemprop>=2.2.2",
+    "flask",
+    "flask-executor",
+    "keras",
+    "lightning>=2.6.1",
+    "pillow",
+    "torch",
+    "torchvision",
+]
+
+[[tool.uv.index]]
+url = "https://download.pytorch.org/whl/cpu"

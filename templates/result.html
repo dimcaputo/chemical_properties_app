@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% if result is string %}
+        <meta charset="UTF-8" http-equiv="refresh" content="5">
+    {% else %}
+        <meta charset="UTF-8">
+    {% endif %}
+    <title>Nevus analyzer</title>
+</head>
+<body style="text-align:center">
+    <h1>Nevus analyzer</h1>
+    <img src="{{img}}" style="height: 50vh;">
+    <h3>
+        {% if result is string %}
+            <img src="static/wait_animation.gif" style="height: 10vh;">
+            <br>
+            {{ result }}
+        {% else %}
+            {% for line in result %}
+                {{ line }}<br>
+            {% endfor %}
+        {% endif %}
+        
+    </h3>
+    <button onclick="window.history.back();">Back</button>
+    <h6>The prediction threshold has been set to get a 99% recall on the test set.</h6>
+    <h6>Warning! This app is intended for educational purposes only. It should NOT be considered as medical advice or diagnosis. If you have any doubt regarding lesions on you body, please consult with dermatologist. </h6>
+    
+</body>
+</html>
