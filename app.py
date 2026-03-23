@@ -11,6 +11,7 @@ import numpy as np
 from chemprop import data, featurizers, models, nn
 import chemprop
 from lightning import pytorch as pl
+import pandas as pd
 
 
 app = Flask(__name__)
@@ -36,7 +37,7 @@ def process_molecule():
     featurizer = chemprop.featurizers.SimpleMoleculeMolGraphFeaturizer()
     mol = chemprop.data.MoleculeDatapoint.from_smi(smiles)
     dataset = chemprop.data.MoleculeDataset([mol], featurizer)
-    loader = chemprop.data.build_dataloader(dataset)
+    loader = chemprop.data.build_dataloader(dataset, num_workers=os.cpu_count())
     model = chemprop.models.MPNN.load_from_checkpoint("static/prediction_model/model.ckpt", map_location=torch.device('cpu'))
     trainer = pl.Trainer(
         logger=False,
@@ -45,61 +46,34 @@ def process_molecule():
         devices=1
     )
     with torch.inference_mode():
-        prediction = round(trainer.predict(model, loader)[0].numpy().item(),2)
-    # mol = Chem.MolFromSmiles(smiles)
+        prediction = trainer.predict(model, loader)[0].numpy().ravel()
     
-    print(f"Server received SMILES: {smiles}")
-    return jsonify({"status": "success", "received": prediction})
+    units = [
+        "D", "Bohr³", "eV", "eV", "eV", "Bohr²", "eV", 
+        "eV", "eV", "eV", "eV", "cal/mol·K",
+        "kcal/mol", "kcal/mol", "kcal/mol", "kcal/mol", 
+        "GHz", "GHz", "GHz"
+    ]
 
+    labels = [
+        "Dipole moment", "Isotropic polarizability", "HOMO energy", "LUMO energy",
+        "Gap (HOMO-LUMO)", "Electronic spatial extent", "ZPVE", "Internal energy (0K)",
+        "Internal energy (298.15K)", "Enthalpy (298K)", "Free energy (298K)", "Heat capacity (298K)",
+        "Atomization (0K)", "Atomization U (298K)", "Atomization H (298K)", "Atomization G (298K)",
+        "Rotational constant A", "Rotational constant B", "Rotational constant C"
+    ]
 
-# @app.route("/", methods=['GET','POST'])
-# def upload_image():
-#     if request.method == 'GET':
-#         os.system("rm -rf static/predictions/*")
-        # os.system("rm -rf static/uploads/*")
-#         return render_template('index.html')
-#     if request.method == 'POST':
-#         file = request.files['img']
-#         filename = secure_filename(file.filename)
-#         img = os.path.join(img_path, filename)
-#         file.save(img)
-#         executor.submit(prediction, img)
-#         return redirect(url_for('display_prediction', img=img))
-    
+    table_html = '<table class="prediction-table">'
+    for i in range(len(labels)):
+        table_html += f"""
+            <tr>
+                <td><strong>{labels[i]}</strong></td>
+                <td>{prediction[i]:.4f} <small>{units[i]}</small></td>
+            </tr>
+        """
+    table_html += "</table>"
 
-# @app.route('/prediction', methods=['GET', 'POST'])
-# def prediction(img):
-#     model = keras.saving.load_model(
-#         'static/prediction_model/model.keras')
-#     with Image.open(img) as im:
-#         arr = np.asarray(im.resize((224,224)))
-#     pred = model.predict(arr[np.newaxis,:,:,:])
-#     result = round(pred.item()*100, 2)
-#     pred_path = os.path.splitext(img.replace("uploads", "predictions"))[0] + '.txt'
-#     threshold = 21.52
-#     with open(pred_path, "w") as fp:
-#         if result > threshold:
-#             fp.write(f"This lesion is likely cancerous.")
-#             fp.write("\n")
-#             fp.write(f"Probability: {result}% | Threshold: {threshold}%")
-#         else:
-#             fp.write(f"This lesion is likely not cancerous.")
-#             fp.write("\n")
-#             fp.write(f"Probability: {result}% | Threshold: {threshold}%")
-#         # fp.write(f"Prediction: {result:.2f}%")
-#     return redirect(url_for('display_prediction', img=img))
-    
-# @app.route('/display_prediction', methods=['GET', 'POST'])
-# def display_prediction():
-#     img = request.args.get('img')
-#     pred_path = os.path.splitext(img.replace("uploads", "predictions"))[0] + '.txt'
-#     if os.path.exists(pred_path):
-#         with open(pred_path, "r") as fp:
-#             result = fp.readlines()
-#     else:
-#         result = 'Prediction in progress...'
-#     return render_template('/result.html', img=img, result=result)
-
+    return jsonify({"received": table_html})
 
 if __name__ == '__main__':
 
