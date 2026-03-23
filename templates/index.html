@@ -1,36 +1,112 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Flask Molecule Sketcher</title>
+    <title>Molecular Properties Predictor</title>
     <link rel="stylesheet" type="text/css" href="https://unpkg.com/kekule/dist/themes/default/kekule.css" />
     <script src="https://unpkg.com/kekule/dist/kekule.js?modules=chemWidget,algorithm"></script>
     
     <style>
-        #composer { width: 700px; height: 500px; border: 1px solid #ccc; }
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background-color: #f0f2f5; }
+        
+        /* Layout logic: Side-by-side */
+        .main-layout {
+            display: flex;
+            flex-direction: row;
+            gap: 30px;
+            align-items: flex-start;
+            margin-top: 20px;
+        }
+
+        .editor-section { flex: 0 0 auto; }
+
+        #composer { 
+            width: 600px; height: 450px; 
+            border: 2px solid #ccc; border-radius: 8px;
+            background: white;
+        }
+
+        /* Results Area container */
+        #status {
+            flex: 1;
+            padding: 20px;
+            background-color: #ffffff;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            min-height: 450px;
+        }
+
+        /* Table Styling */
+        .prediction-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95em;
+            background-color: white;
+        }
+
+        .prediction-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        /* Label Column (First Column) */
+        .prediction-table td:first-child {
+            width: 65%; /* Gives more room to long labels like 'Electronic spatial extent' */
+            color: #444;
+            background-color: #fcfcfc;
+        }
+
+        /* Value Column (Second Column) */
+        .prediction-table td:last-child {
+            width: 35%;
+            font-family: 'Courier New', monospace; /* Monospace keeps decimals aligned */
+            font-weight: 600;
+            text-align: right; /* Aligns numbers to the right for better comparison */
+        }
+
+        .prediction-table tr:hover {
+            background-color: #f1f7ff; /* Subtle highlight when hovering over a property */
+        }
+
+        .prediction-table small {
+            color: #888;
+            font-weight: normal;
+            margin-left: 5px;
+        }
+
+        button {
+            padding: 12px 24px; background-color: #007bff; color: white;
+            border: none; border-radius: 5px; cursor: pointer; font-weight: bold;
+        }
+        button:hover { background-color: #0056b3; }
+
+        .placeholder-text { text-align: center; color: #888; padding-top: 100px; }
     </style>
 </head>
 <body>
 
-    <h2>Molecule Designer</h2>
-    <div id="composer" data-widget="Kekule.Editor.Composer"></div>
+    <h2>Molecular Property Predictor</h2>
 
-    <br>
-    <button onclick="sendToFlask()">Extract SMILES & Send to Flask</button>
-    <p id="status"></p>
+    <div class="main-layout">
+        <div class="editor-section">
+            <div id="composer" data-widget="Kekule.Editor.Composer"></div>
+            <br>
+            <button onclick="sendToFlask()">Predict Properties</button>
+        </div>
+
+        <div id="status">
+            <div class="placeholder-text">Draw a molecule and click "Predict" to see results...</div>
+        </div>
+    </div>
 
     <script>
-        // Initialize the editor
         let composer;
         Kekule.X.domReady(() => {
             composer = Kekule.Widget.getWidgetById('composer');
         });
 
         async function sendToFlask() {
-            // 1. Get the molecule object from the editor
             const mol = composer.getChemObj();
-            
-            // 2. Export it as a SMILES string
-            // We use 'smi' format for RDKit compatibility
             const smiles = Kekule.IO.saveFormatData(mol, 'smi');
 
             if (!smiles) {
@@ -38,15 +114,19 @@
                 return;
             }
 
-            // 3. POST it to your Flask route
-            const response = await fetch('/process_molecule', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ smiles: smiles })
-            });
+            document.getElementById('status').innerHTML = '<div class="placeholder-text">Calculating...</div>';
 
-            const data = await response.json();
-            document.getElementById('status').innerText = "Flask says: " + data.received;
+            try {
+                const response = await fetch('/process_molecule', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ smiles: smiles })
+                });
+                const data = await response.json();
+                document.getElementById('status').innerHTML = data.received;
+            } catch (error) {
+                document.getElementById('status').innerHTML = '<div class="placeholder-text" style="color:red;">Error connecting to Flask.</div>';
+            }
         }
     </script>
 </body>
